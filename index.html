@@ -128,6 +128,9 @@ body[data-ro="1"] .w{display:none!important}
 .today{font-size:13px;margin:6px auto 0;display:block}
 .linkrow{display:flex;gap:8px}.linkrow .f{flex:1}
 a.ext{color:var(--sale);font-weight:600}
+.demobar{background:var(--gold);color:#1d1a17;padding:12px 14px;border-radius:10px;margin:8px 0;font-size:14px}
+.demobar b{display:block;font-size:15px}
+.demobar .share{margin-top:8px}.demobar .ghost{background:#fff;color:#1d1a17;border-color:transparent}
 </style>
 </head>
 <body>
@@ -139,6 +142,10 @@ a.ext{color:var(--sale);font-weight:600}
 
 <div class="wrap">
   <div id="banner" class="banner" hidden></div>
+  <div id="demoBar" class="demobar" hidden>
+    <b>Practice mode</b>Nothing you enter here is saved to Firebase or seen by anyone else.
+    <div class="share"><button class="ghost" data-act="demoFill">Fill a sample month</button><button class="ghost" data-act="demoExit">Exit and delete practice data</button></div>
+  </div>
 
   <div class="nav" id="daybar">
     <button class="ib" data-act="dprev" aria-label="Previous day">‹</button>
@@ -262,6 +269,11 @@ a.ext{color:var(--sale);font-weight:600}
       <p class="note" id="cfgNote"></p>
     </div>
 
+    <h2>Practice mode</h2>
+    <p class="note" id="demoNote">Try the app with made-up numbers without touching your real records. Practice entries stay on this phone, never sync, and are deleted when you exit.</p>
+    <button class="ghost" data-act="demoStart" id="demoStart">Start practice mode</button>
+    <button class="ghost" data-act="demoExit" id="demoStop" hidden>Exit practice mode</button>
+
     <h2>Backup</h2>
     <p class="note">Your records are kept on this phone and, when connected, in Firebase. A backup file is an extra copy you can restore on any phone.</p>
     <div class="share">
@@ -317,7 +329,8 @@ const DEF={name:'Sultan Briani',cur:'Rs',dec:0,
   pay:['Cash','Card','Mobile']};
 
 /* ---------- local store ---------- */
-const LS='stallLedger.v1',LSC='stallLedger.conn';
+const DEMO=(()=>{try{return localStorage.getItem('stallLedger.demo')==='1'}catch(_){return false}})();
+const LS=DEMO?'stallLedger.demo.v1':'stallLedger.v1',LSC='stallLedger.conn';
 let D={entries:{},months:{},settings:null,su:0,dirty:{e:{},m:{},s:0},since:0,appUrl:'',sheetUrl:''};
 let CFG={fb:null,key:'',fromFile:false},lsOK=true;
 try{
@@ -360,7 +373,7 @@ function putSet(ns){S.set=ns;saveSet();S.setupDrawn=false;derive();render()}
 /* ---------- sync with Firebase ---------- */
 const FBV='10.12.2';
 let FB=null,live=false,lastOk=0,syncErr='',inflight={},pushT=null;
-const connected=()=>!!(CFG.fb&&CFG.key);
+const connected=()=>!DEMO&&!!(CFG.fb&&CFG.key);
 const pendingCount=()=>Object.keys(D.dirty.e).length+Object.keys(D.dirty.m).length+(D.dirty.s?1:0);
 function parseCfg(t){
   const o={},re=/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;let m;
@@ -423,7 +436,8 @@ function pushDirty(){
 function scheduleSync(){updSync();clearTimeout(pushT);pushT=setTimeout(pushDirty,300)}
 function updSync(){
   const n=pendingCount(),off=navigator.onLine===false;let t,c='';
-  if(!connected()) t='Saved on this phone';
+  if(DEMO) t='Practice mode';
+  else if(!connected()) t='Saved on this phone';
   else if(syncErr==='rules'){t='Database refused access';c='bad'}
   else if(syncErr==='load'){t=off?'Offline':'Can’t load sync';c='bad'}
   else if(off){t=n?`Offline · ${n} waiting`:'Offline';c='bad'}
@@ -432,7 +446,7 @@ function updSync(){
   else if(live){t='Synced';c='ok'}
   else t='Connecting…';
   const p=$('#sync');p.textContent=t;p.className='pill '+c;
-  $('#syncInfo').textContent=!connected()?'Not connected yet, so entries stay on this phone only. Paste your Firebase config below to share the same records between phones.'
+  $('#syncInfo').textContent=DEMO?'Sync is paused while you are in practice mode. Your real records are untouched.':!connected()?'Not connected yet, so entries stay on this phone only. Paste your Firebase config below to share the same records between phones.'
     :syncErr==='rules'?'Firebase refused access. Check that the Firestore rules were published exactly as given in the setup steps.'
     :syncErr==='load'?'Couldn’t load the sync library. Check the internet connection; entries are safe on this phone and will sync later.'
     :off?'No internet right now. Entries are safe on this phone and will sync when the connection is back.'
@@ -590,7 +604,8 @@ if(window.ResizeObserver){const chartRO=new ResizeObserver(()=>drawChart());char
 
 function renderSetup(){
   updSync();
-  $('#fbForm').hidden=connected();$('#fbOn').hidden=!connected();$('#discBtn').hidden=!!CFG.fromFile;
+  $('#demoStart').hidden=DEMO;$('#demoStop').hidden=!DEMO;
+  $('#fbForm').hidden=connected()||DEMO;$('#fbOn').hidden=!connected();if(DEMO) $('#fbOn').hidden=true;$('#discBtn').hidden=!!CFG.fromFile;
   $('#cfgNote').textContent=CFG.fromFile?'This phone connected through stall-config.json on your website, so every phone that opens the site connects automatically.':'Next: download the config file and upload it to your GitHub repository. After that, every phone that opens the site connects automatically.';
   if(S.setupDrawn&&$('#v-setup').contains(document.activeElement)) return;
   S.setupDrawn=true;
@@ -686,6 +701,37 @@ function csvText(){
   st.fixedList.forEach(f=>rows.push([S.month,'Fixed cost','','',q(f.name),f.amt.toFixed(d),''].join(',')));
   return rows.join('\n');
 }
+function fillSample(){
+  const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+  const prods=S.set.prods,pays=S.set.pay,cats=S.set.cats;
+  const base=[200,250,150,50,75,100],price=p=>{const i=prods.indexOf(p);return base[i]??150};
+  const vol=[[25,45],[15,30],[8,20],[20,50],[5,15],[2,8]];
+  const payW=p=>pays.length>1&&Math.random()<.6?pays[0]:pick(pays);
+  const sampleFixed=[8000,2200,400,500];
+  const end=new Date(today+'T12:00'),start=new Date(end.getFullYear(),end.getMonth()-1,1,12);
+  let ts=Date.now()-1e8;
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const day=dstr(d),m=day.slice(0,7);
+    if(!D.months[m]) D.months[m]={fixed:S.set.fixed.map((f,i)=>({...f,amt:f.amt||(i===1?R(1800,2600):sampleFixed[i]??1000)})),u:Date.now()};
+    if(d.getDay()===1) continue;
+    const boost=d.getDay()===0||d.getDay()===6?1.4:1;
+    let daySales=0;
+    prods.forEach((p,i)=>{
+      const [lo,hi]=vol[i]||[3,10],q=Math.round(R(lo,hi)*boost);
+      if(q<=0) return;
+      daySales+=q*price(p);
+      const id='demo'+uid();D.entries[id]={date:day,kind:'sale',amt:q*price(p),qty:q,prod:p,cat:payW(),note:'',ts:ts++,u:Date.now(),del:0};
+    });
+    const cost=(c,amt,note)=>{if(!c) return;const id='demo'+uid();D.entries[id]={date:day,kind:'exp',amt,qty:0,prod:'',cat:c,note,ts:ts++,u:Date.now(),del:0}};
+    cost(cats[0],Math.round(daySales*R(34,44)/10000)*100,'Rice, chicken, mutton, vegetables');
+    if(d.getDate()%3===0) cost(cats[1],R(25,40)*100,'Drinks restock');
+    if(d.getDay()===5) cost(cats[4],R(3,6)*100,'Cleaning products');
+    if(d.getDay()===2) cost(cats[2],R(6,12)*100,'Boxes and cutlery');
+    if(d.getDate()%10===5) cost(cats[3],R(4,6)*100,'Gas cylinder');
+  }
+  if(+today.slice(8)<10) S.month=shiftMonth(today.slice(0,7),-1);
+  persist();derive();render();
+}
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b) return;
   const a=b.dataset.act,i=+b.dataset.i,fm=S.day.slice(0,7);
@@ -707,6 +753,12 @@ document.addEventListener('click',async ev=>{
     if(FB){CFG={fb,key:CFG.key||newKey(),fromFile:false};saveCfg();markAllDirty();location.reload();return}
     CFG={fb,key:CFG.key||newKey(),fromFile:false};saveCfg();markAllDirty();S.setupDrawn=false;render();startFB();toast('Connecting…');
   }
+  else if(a==='demoStart'){
+    try{localStorage.setItem('stallLedger.demo.v1',JSON.stringify({settings:D.settings,su:0,entries:{},months:{},dirty:{e:{},m:{},s:0},since:0}));localStorage.setItem('stallLedger.demo','1');location.hash='sales';location.reload()}
+    catch(_){toast('Practice mode needs browser storage, which is blocked here')}
+  }
+  else if(a==='demoExit'){try{localStorage.removeItem('stallLedger.demo.v1');localStorage.removeItem('stallLedger.demo')}catch(_){}location.hash='sales';location.reload()}
+  else if(a==='demoFill'&&DEMO){fillSample();toast('Sample data added for this month and last month. Have a look at Analysis.')}
   else if(a==='cfgFile') download('stall-config.json',JSON.stringify({firebase:CFG.fb,key:CFG.key},null,2),'application/json');
   else if(a==='disconnect'){CFG={fb:null,key:'',fromFile:false};saveCfg();location.reload()}
   else if(a==='backup') download(`stall-ledger-backup-${today}.json`,JSON.stringify({app:'stall-ledger',v:1,entries:D.entries,months:D.months,settings:D.settings,su:D.su}),'application/json');
@@ -745,8 +797,10 @@ document.querySelectorAll('form.addc').forEach(f=>f.addEventListener('submit',ev
 
 /* ---------- start ---------- */
 if(!lsOK){const bn=$('#banner');bn.hidden=false;bn.textContent='This browser won’t keep data on the phone, so entries are only kept once they sync.'}
+if(DEMO) $('#demoBar').hidden=false;
 derive();route();updSync();
 (async()=>{
+  if(DEMO) return;
   try{
     const r=await fetch('stall-config.json',{cache:'no-store'});
     if(r.ok){
