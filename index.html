@@ -110,7 +110,7 @@ tr.sum td{font-weight:700;border-bottom:0}
 .scroll{overflow-x:auto}
 .addc{display:flex;gap:8px;margin-top:10px}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs a{flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;min-height:56px}
+.tabs a{flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;color:var(--mut);text-decoration:none;font-size:12px;font-weight:600;min-height:56px}
 .tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs a[aria-current=page]{color:var(--red)}
 #scrim{position:fixed;inset:0;background:rgba(20,14,10,.5);z-index:10;display:flex;align-items:flex-end;justify-content:center}
@@ -128,6 +128,16 @@ body[data-ro="1"] .w{display:none!important}
 .today{font-size:13px;margin:6px auto 0;display:block}
 .linkrow{display:flex;gap:8px}.linkrow .f{flex:1}
 a.ext{color:var(--sale);font-weight:600}
+.btn.i{background:var(--ink);color:var(--bg)}
+.dot.inv{background:var(--gold)}
+.tog{display:flex;align-items:center;gap:12px;margin:14px 0 4px;min-height:44px;cursor:pointer;font-weight:600;position:relative}
+.tog input{position:absolute;opacity:0;width:1px;height:1px}
+.tog .sw{width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.tog .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.tog input:checked+.sw{background:var(--sale)}
+.tog input:checked+.sw::after{transform:translateX(20px)}
+.tog input:focus-visible+.sw{outline:3px solid var(--gold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.tog .sw,.tog .sw::after{transition:none}}
 .demobar{background:var(--gold);color:#1d1a17;padding:12px 14px;border-radius:10px;margin:8px 0;font-size:14px}
 .demobar b{display:block;font-size:15px}
 .demobar .share{margin-top:8px}.demobar .ghost{background:#fff;color:#1d1a17;border-color:transparent}
@@ -188,6 +198,22 @@ a.ext{color:var(--sale);font-weight:600}
     <button class="ghost" data-act="mAddFixed">+ Add a cost for this month</button>
   </main>
 
+  <main id="v-invest" hidden>
+    <form class="ticket" id="invForm" autocomplete="off">
+      <h2>Record an investment</h2>
+      <p class="note" style="margin:0">One-off spending to start or equip the stall, such as equipment, renovation, permits and first stock. It is kept apart from daily and monthly costs.</p>
+      <div class="field"><span class="lbl">Type</span><div class="chips" id="fInvCat"></div></div>
+      <label class="field"><span>Amount paid</span><input class="f money" id="fIAmt" inputmode="decimal" placeholder="0"></label>
+      <div class="err" id="fIErr" aria-live="polite"></div>
+      <label class="field"><span>Date paid</span><input class="f" type="date" id="fIDate"></label>
+      <label class="field"><span>What was it? (optional)</span><input class="f" id="fINote" maxlength="120" placeholder="e.g. 2 large cooking pots, gas burner"></label>
+      <button class="btn i">Add investment</button>
+    </form>
+    <div class="lh"><h2>Total invested</h2><b id="iTot"></b></div>
+    <div id="iCats"></div>
+    <ul class="list" id="iList"></ul>
+  </main>
+
   <main id="v-analysis" hidden>
     <div class="mhead">
       <button class="ib" data-act="mprev" aria-label="Previous month">‹</button>
@@ -195,16 +221,18 @@ a.ext{color:var(--sale);font-weight:600}
       <button class="ib" data-act="mnext" aria-label="Next month">›</button>
     </div>
     <button class="ghost today" id="mNow" data-act="mnow" hidden>Back to this month</button>
+    <label class="tog"><input type="checkbox" id="invToggle"><span class="sw" aria-hidden="true"></span><span>Include initial investment</span></label>
     <section class="hero">
-      <div class="lab">Net profit after all costs</div>
+      <div class="lab" id="heroLab">Net profit after all costs</div>
       <div class="big" id="mNet">0</div>
       <div id="mSub" class="lab"></div>
       <div class="eq">
-        <div><small>Sales</small><b id="eS" class="sale"></b></div>
-        <div><small>Daily costs</small><b id="eV" class="exp"></b></div>
-        <div><small>Fixed costs</small><b id="eF"></b></div>
-        <div><small>Net profit</small><b id="eN"></b></div>
+        <div><small id="eSl">Sales</small><b id="eS" class="sale"></b></div>
+        <div><small id="eVl">Daily costs</small><b id="eV" class="exp"></b></div>
+        <div><small id="eFl">Fixed costs</small><b id="eF"></b></div>
+        <div><small id="eNl">Net profit</small><b id="eN"></b></div>
       </div>
+      <div id="payback" hidden style="margin-top:14px"><div class="br pd"><div class="t"><span>Investment recovered</span><b id="pbTxt"></b></div><div class="tr" style="background:var(--bg)"><i id="pbBar"></i></div></div></div>
     </section>
 
     <h2>Day by day</h2>
@@ -243,6 +271,9 @@ a.ext{color:var(--sale);font-weight:600}
     <h2>Products you sell</h2>
     <div class="chips" id="sProd"></div>
     <form class="addc" data-list="prods"><input class="f" maxlength="40" placeholder="New product, e.g. Alouda"><button class="ghost">Add</button></form>
+    <h2>Investment types</h2>
+    <div class="chips" id="sICats"></div>
+    <form class="addc" data-list="icats"><input class="f" maxlength="40" placeholder="New type, e.g. Vehicle"><button class="ghost">Add</button></form>
     <h2>Payment methods</h2>
     <div class="chips" id="sPay"></div>
     <form class="addc" data-list="pay"><input class="f" maxlength="40" placeholder="New method, e.g. Blink"><button class="ghost">Add</button></form>
@@ -286,6 +317,7 @@ a.ext{color:var(--sale);font-weight:600}
 <nav class="tabs" aria-label="Sections">
   <a href="#sales" id="n-sales"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 14.5c0 1 1.3 1.8 3 1.8s3-.8 3-2.1-1.3-1.8-3-2.2-3-1-3-2.2 1.3-2 3-2 3 .8 3 1.8"/></svg>Sales</a>
   <a href="#costs" id="n-costs"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 8H6.3"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Costs</a>
+  <a href="#invest" id="n-invest"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>Investment</a>
   <a href="#analysis" id="n-analysis"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analysis</a>
   <a href="#setup" id="n-setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Setup</a>
 </nav>
@@ -326,34 +358,41 @@ const DEF={name:'Sultan Briani',cur:'Rs',dec:0,
   fixed:[{id:'rent',name:'Rent',amt:0},{id:'elec',name:'Electricity',amt:0},{id:'water',name:'Water',amt:0},{id:'permit',name:'Permit / licence',amt:0}],
   prods:['Chicken briani','Mutton briani','Veg briani','Drinks','Dessert','Other'],
   cats:['Raw food','Drinks stock','Packaging & cutlery','Gas / fuel','Cleaning','Transport','Other'],
-  pay:['Cash','Card','Mobile']};
+  pay:['Cash','Card','Mobile'],
+  icats:['Equipment','Stall setup','Licence & permits','Initial stock','Other']};
 
 /* ---------- local store ---------- */
 const DEMO=(()=>{try{return localStorage.getItem('stallLedger.demo')==='1'}catch(_){return false}})();
 const LS=DEMO?'stallLedger.demo.v1':'stallLedger.v1',LSC='stallLedger.conn';
-let D={entries:{},months:{},settings:null,su:0,dirty:{e:{},m:{},s:0},since:0,appUrl:'',sheetUrl:''};
+let D={entries:{},months:{},inv:{},settings:null,su:0,dirty:{e:{},m:{},i:{},s:0},since:0,appUrl:'',sheetUrl:''};
 let CFG={fb:null,key:'',fromFile:false},lsOK=true;
 try{
-  const r=localStorage.getItem(LS);if(r){const o=JSON.parse(r);D={...D,...o,dirty:{e:{},m:{},s:0,...(o.dirty||{})}}}
+  const r=localStorage.getItem(LS);if(r){const o=JSON.parse(r);D={...D,...o,dirty:{e:{},m:{},i:{},s:0,...(o.dirty||{})}};if(!D.inv||typeof D.inv!=='object') D.inv={};if(!D.dirty.i) D.dirty.i={}}
   const c=localStorage.getItem(LSC);if(c) CFG={...CFG,...JSON.parse(c)};
 }catch(_){lsOK=false}
 function persist(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(_){lsOK=false}}
 function saveCfg(){try{localStorage.setItem(LSC,JSON.stringify(CFG))}catch(_){}}
 
-const S={set:DEF,entries:[],months:{},day:today,month:today.slice(0,7),view:'sales'};
-const F={prod:'',pay:'',cat:''};
+const S={set:DEF,entries:[],inv:[],months:{},day:today,month:today.slice(0,7),view:'sales',withInv:false};
+try{S.withInv=JSON.parse(localStorage.getItem('stallLedger.prefs')||'{}').withInv===true}catch(_){}
+const F={prod:'',pay:'',cat:'',icat:''};
 const cleanFixed=a=>Array.isArray(a)?a.map(f=>({id:str(f&&f.id,40)||uid(),name:str(f&&f.name),amt:num(f&&f.amt)})):null;
 function cleanSet(d){
   if(!d) return DEF;
   const arr=(a,def)=>Array.isArray(a)&&a.length?a.map(x=>str(x,40)).filter(Boolean):def;
-  return {name:str(d.name,50)||DEF.name,cur:d.cur==null?DEF.cur:str(d.cur,6),dec:d.dec===2?2:0,fixed:cleanFixed(d.fixed)||DEF.fixed,prods:arr(d.prods,DEF.prods),cats:arr(d.cats,DEF.cats),pay:arr(d.pay,DEF.pay)};
+  return {name:str(d.name,50)||DEF.name,cur:d.cur==null?DEF.cur:str(d.cur,6),dec:d.dec===2?2:0,fixed:cleanFixed(d.fixed)||DEF.fixed,prods:arr(d.prods,DEF.prods),cats:arr(d.cats,DEF.cats),pay:arr(d.pay,DEF.pay),icats:arr(d.icats,DEF.icats)};
 }
 function cleanEntry(id,d){
   if(!d||d.del||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
   return {id,date:d.date,month:d.date.slice(0,7),kind:d.kind==='sale'?'sale':'exp',amt:Math.abs(num(d.amt)),qty:Math.max(0,Math.round(num(d.qty))),prod:str(d.prod,40),cat:str(d.cat,40),note:str(d.note,120),ts:num(d.ts)};
 }
+function cleanInv(id,d){
+  if(!d||d.del||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
+  return {id,kind:'inv',date:d.date,month:d.date.slice(0,7),amt:Math.abs(num(d.amt)),cat:str(d.cat,40),note:str(d.note,120),ts:num(d.ts)};
+}
 function derive(){
   S.set=cleanSet(D.settings);
+  S.inv=Object.keys(D.inv||{}).map(id=>cleanInv(id,D.inv[id])).filter(Boolean);
   S.entries=Object.keys(D.entries).map(id=>cleanEntry(id,D.entries[id])).filter(Boolean);
   const m={};for(const k in D.months){const f=cleanFixed(D.months[k]&&D.months[k].fixed);if(f&&/^\d{4}-\d{2}$/.test(k)) m[k]=f}
   S.months=m;
@@ -366,6 +405,8 @@ function putEntry(e){
   D.entries[e.id]={date:e.date,kind:e.kind,amt:e.amt,qty:e.qty||0,prod:e.prod||'',cat:e.cat,note:e.note,ts:e.ts,u:Date.now(),del:0};
   D.dirty.e[e.id]=1;changed();
 }
+function putInv(x){D.inv[x.id]={date:x.date,amt:x.amt,cat:x.cat,note:x.note,ts:x.ts,u:Date.now(),del:0};D.dirty.i[x.id]=1;changed()}
+function delInv(id){if(!D.inv[id]) return;D.inv[id]={...D.inv[id],del:1,u:Date.now()};D.dirty.i[id]=1;changed()}
 function delEntry(id){if(!D.entries[id]) return;D.entries[id]={...D.entries[id],del:1,u:Date.now()};D.dirty.e[id]=1;changed()}
 function saveSet(){D.settings={...S.set};D.su=Date.now();D.dirty.s=1;persist();scheduleSync()}
 function putSet(ns){S.set=ns;saveSet();S.setupDrawn=false;derive();render()}
@@ -374,14 +415,14 @@ function putSet(ns){S.set=ns;saveSet();S.setupDrawn=false;derive();render()}
 const FBV='10.12.2';
 let FB=null,live=false,lastOk=0,syncErr='',inflight={},pushT=null;
 const connected=()=>!DEMO&&!!(CFG.fb&&CFG.key);
-const pendingCount=()=>Object.keys(D.dirty.e).length+Object.keys(D.dirty.m).length+(D.dirty.s?1:0);
+const pendingCount=()=>Object.keys(D.dirty.e).length+Object.keys(D.dirty.m).length+Object.keys(D.dirty.i||{}).length+(D.dirty.s?1:0);
 function parseCfg(t){
   const o={},re=/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;let m;
   while((m=re.exec(String(t)))) o[m[1]]=m[2];
   return o.apiKey&&o.projectId&&o.appId?{apiKey:o.apiKey,authDomain:o.authDomain||o.projectId+'.firebaseapp.com',projectId:o.projectId,storageBucket:o.storageBucket||'',messagingSenderId:o.messagingSenderId||'',appId:o.appId}:null;
 }
 const newKey=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
-function markAllDirty(){for(const id in D.entries) D.dirty.e[id]=1;for(const m in D.months) D.dirty.m[m]=1;if(D.su) D.dirty.s=1;D.since=0;persist()}
+function markAllDirty(){for(const id in D.entries) D.dirty.e[id]=1;for(const id in D.inv) D.dirty.i[id]=1;for(const m in D.months) D.dirty.m[m]=1;if(D.su) D.dirty.s=1;D.since=0;persist()}
 async function startFB(){
   if(!connected()||FB) return;
   updSync();
@@ -414,6 +455,14 @@ function listen(){
     });
     gotData(snap);
   },fail);
+  onSnapshot(collection(FB.db,FB.base+'/investments'),snap=>{
+    snap.docChanges().forEach(ch=>{
+      if(ch.type==='removed') return;
+      const id=ch.doc.id;if(D.dirty.i[id]) return;
+      const r=ch.doc.data();D.inv[id]={date:str(r.date,10),amt:num(r.amt),cat:str(r.cat,40),note:str(r.note,120),ts:num(r.ts),u:num(r.u),del:r.del?1:0};
+    });
+    gotData(snap);
+  },fail);
   onSnapshot(doc(FB.db,FB.base+'/meta/settings'),snap=>{
     if(snap.exists()&&!D.dirty.s){const r=snap.data();if(r&&r.data){D.settings=r.data;D.su=num(r.u)}}
     gotData(snap);
@@ -430,6 +479,7 @@ function pushDirty(){
   };
   for(const id in D.dirty.e){const e=D.entries[id];if(!e){delete D.dirty.e[id];continue}const u=e.u;send('e'+id,FB.base+'/entries/'+id,e,u,()=>{if(D.entries[id]&&D.entries[id].u===u) delete D.dirty.e[id]})}
   for(const m in D.dirty.m){const x=D.months[m];if(!x){delete D.dirty.m[m];continue}const u=x.u;send('m'+m,FB.base+'/months/'+m,{fixed:x.fixed,u},u,()=>{if(D.months[m]&&D.months[m].u===u) delete D.dirty.m[m]})}
+  for(const id in D.dirty.i){const x=D.inv[id];if(!x){delete D.dirty.i[id];continue}const u=x.u;send('i'+id,FB.base+'/investments/'+id,x,u,()=>{if(D.inv[id]&&D.inv[id].u===u) delete D.dirty.i[id]})}
   if(D.dirty.s&&D.settings){const u=D.su;send('s',FB.base+'/meta/settings',{data:D.settings,u},u,()=>{if(D.su===u) D.dirty.s=0})}
   updSync();
 }
@@ -487,12 +537,13 @@ async function copyText(t,inp){
 }
 
 /* ---------- views ---------- */
-const VIEWS=['sales','costs','analysis','setup'];
+const VIEWS=['sales','costs','invest','analysis','setup'];
 function render(){
   $('#stallName').textContent=S.set.name;
   for(const v of VIEWS){$('#v-'+v).hidden=S.view!==v;$('#n-'+v).setAttribute('aria-current',S.view===v?'page':'false')}
   $('#daybar').hidden=!(S.view==='sales'||S.view==='costs');
   if(S.view==='sales'||S.view==='costs'){renderDayBar();S.view==='sales'?renderSales():renderCosts()}
+  else if(S.view==='invest') renderInvest();
   else if(S.view==='analysis') renderAnalysis(); else renderSetup();
 }
 function renderDayBar(){$('#dDate').value=S.day;$('#dLabel').textContent=(S.day===today?'Today · ':'')+fmtDay(S.day)}
@@ -525,6 +576,28 @@ function renderCosts(){
     setH($('#mFixed'),fl.map((f,i)=>`<div class="fxr"><input class="f" data-mf="name" data-i="${i}" value="${esc(f.name)}" aria-label="Cost name"><input class="f r" data-mf="amt" data-i="${i}" inputmode="decimal" value="${esc(f.amt)}" aria-label="Amount for ${esc(f.name)}"><button class="x" data-act="mDelFixed" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join('')||'<p class="note">No fixed costs for this month.</p>');
 }
 
+const invRow=x=>`<li><button class="row" data-act="editInv" data-id="${esc(x.id)}"><i class="dot inv"></i><span class="what"><b>${esc(x.cat||'Investment')}</b><small>${esc([fmtDay(x.date),x.note].filter(Boolean).join(' · '))}</small></span><span class="amt">${esc(money(x.amt))}</span></button></li>`;
+function renderInvest(){
+  if(!S.set.icats.includes(F.icat)) F.icat=S.set.icats[0];
+  setH($('#fInvCat'),chipRow(S.set.icats,F.icat,'icat'));
+  if(!$('#fIDate').value) $('#fIDate').value=today;
+  const l=S.inv.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts),tot=l.reduce((a,x)=>a+x.amt,0);
+  $('#iTot').textContent=money(tot);
+  const g={};l.forEach(x=>{const k=x.cat||'Other';g[k]=(g[k]||0)+x.amt});
+  const ge=Object.entries(g).sort((a,b)=>b[1]-a[1]);
+  setH($('#iCats'),ge.length>1?ge.map(([k,v])=>barRow('pd',k,v,v/tot*100)).join(''):'');
+  setH($('#iList'),l.length?l.map(invRow).join(''):'<li class="empty">No investments recorded yet. Add what you spent to set up the stall, such as equipment, renovation, permits and first stock.</li>');
+}
+function profitMonths(){const k=new Set();S.entries.forEach(e=>k.add(e.month));Object.keys(S.months).forEach(x=>k.add(x));return [...k].sort()}
+function invStats(m){
+  const pm=profitMonths().filter(k=>k<=m);
+  const profit=pm.reduce((a,k)=>a+monthStats(k).net,0);
+  const invested=S.inv.filter(x=>x.month<=m).reduce((a,x)=>a+x.amt,0);
+  const pos=profit-invested,pct=invested>0?Math.max(0,Math.round(profit/invested*100)):0;
+  const recent=pm.filter(k=>k<today.slice(0,7)).slice(-3).map(k=>monthStats(k).net);
+  const avg=recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:0;
+  return {profit,invested,pos,pct,monthsLeft:pos<0&&avg>0?Math.ceil(-pos/avg):0};
+}
 function monthStats(m){
   const l=S.entries.filter(e=>e.month===m),fixedList=S.months[m]||S.set.fixed;
   const sales=sum(l,'sale'),vari=sum(l,'exp'),fixed=fixedList.reduce((a,f)=>a+f.amt,0);
@@ -542,6 +615,25 @@ function renderAnalysis(){
   $('#mSub').textContent=!st.l.length?'Nothing recorded this month yet. Fixed costs are shown as usual.':mg===null?'No sales recorded yet this month.':st.net>=0?`You kept ${mg}% of every sale after paying all costs.`:`Costs were ${money(-st.net)} more than sales this month.`;
   $('#eS').textContent=money(st.sales);$('#eV').textContent=money(st.vari);$('#eF').textContent=money(st.fixed);
   const en=$('#eN');en.textContent=money(st.net);en.className=st.net<0?'neg':'pos';
+  $('#invToggle').checked=S.withInv;
+  $('#heroLab').textContent=S.withInv?'Overall position since opening, after the initial investment':'Net profit after all costs';
+  $('#payback').hidden=!S.withInv;
+  const lab=(i,t)=>{$('#'+i).textContent=t};
+  if(S.withInv){
+    const iv=invStats(m);
+    net.textContent=money(iv.pos);net.className='big '+(iv.pos<0?'neg':'pos');
+    $('#mSub').textContent=iv.invested<=0?'No investment recorded yet. Add it on the Investment tab.'
+      :iv.pos>=0?`The ${money(iv.invested)} invested is fully paid back, and you are ${money(iv.pos)} ahead.`
+      :`${money(-iv.pos)} still to recover from the ${money(iv.invested)} invested.`+(iv.monthsLeft?` At recent profits, that is about ${iv.monthsLeft} more month${iv.monthsLeft>1?'s':''}.`:'');
+    lab('eSl','Invested to date');$('#eS').textContent=money(iv.invested);$('#eS').className='';
+    lab('eVl','Net profit to date');$('#eV').textContent=money(iv.profit);$('#eV').className=iv.profit<0?'neg':'pos';
+    lab('eFl','Net profit this month');$('#eF').textContent=money(st.net);$('#eF').className=st.net<0?'neg':'pos';
+    lab('eNl','Recovered');en.textContent=iv.invested>0?iv.pct+'%':'—';en.className='';
+    $('#pbTxt').textContent=iv.invested>0?`${money(Math.max(0,Math.min(iv.profit,iv.invested)))} of ${money(iv.invested)}`:'—';
+    $('#pbBar').style.width=Math.min(100,iv.pct)+'%';
+  }else{
+    lab('eSl','Sales');$('#eS').className='sale';lab('eVl','Daily costs');$('#eV').className='exp';lab('eFl','Fixed costs');$('#eF').className='';lab('eNl','Net profit');
+  }
 
   const s=Array(n).fill(0),e=Array(n).fill(0);
   st.l.forEach(x=>{const i=+x.date.slice(8)-1;if(x.kind==='sale') s[i]+=x.amt; else e[i]+=x.amt});
@@ -575,10 +667,20 @@ function renderAnalysis(){
   setH($('#mStats'),stats.map(([a,b])=>`<div><small>${esc(a)}</small><b>${esc(b)}</b></div>`).join(''));
 
   const y=m.slice(0,4),yr=[];
-  for(let i=1;i<=12;i++){const mk=y+'-'+pad(i),x=monthStats(mk);if(x.l.length||S.months[mk]) yr.push({mk,...x})}
+  for(let i=1;i<=12;i++){
+    const mk=y+'-'+pad(i),x=monthStats(mk),has=x.l.length||S.months[mk],inv=S.inv.filter(v=>v.month===mk).reduce((a,v)=>a+v.amt,0);
+    if(has) yr.push({mk,...x,inv}); else if(S.withInv&&inv>0) yr.push({mk,l:[],sales:0,vari:0,fixed:0,net:0,inv});
+  }
   $('#yTitle').textContent=y===today.slice(0,4)?'The year so far':y+' at a glance';
   if(!yr.length){setH($('#yTable'),'<tr><td class="note">No months recorded yet.</td></tr>');return}
-  const T=yr.reduce((a,r)=>({s:a.s+r.sales,c:a.c+r.vari+r.fixed,n:a.n+r.net}),{s:0,c:0,n:0});
+  const T=yr.reduce((a,r)=>({s:a.s+r.sales,c:a.c+r.vari+r.fixed,n:a.n+r.net,i:a.i+r.inv}),{s:0,c:0,n:0,i:0});
+  const mon=mk=>esc(new Date(mk+'-15T12:00').toLocaleDateString('en-GB',{month:'short'})),cls=v=>v<0?'neg':'pos';
+  if(S.withInv){
+    let run=invStats(shiftMonth(y+'-01',-1)).pos;
+    setH($('#yTable'),'<tr><th>Month</th><th>Sales</th><th>Profit</th><th>Invested</th><th>Position</th></tr>'+yr.map(r=>{run+=r.net-r.inv;return `<tr><td>${mon(r.mk)}</td><td>${esc(money(r.sales))}</td><td class="${cls(r.net)}">${esc(money(r.net))}</td><td>${r.inv?esc(money(r.inv)):'—'}</td><td class="${cls(run)}">${esc(money(run))}</td></tr>`}).join('')
+      +`<tr class="sum"><td>Total</td><td>${esc(money(T.s))}</td><td class="${cls(T.n)}">${esc(money(T.n))}</td><td>${esc(money(T.i))}</td><td class="${cls(run)}">${esc(money(run))}</td></tr>`);
+    return;
+  }
   setH($('#yTable'),'<tr><th>Month</th><th>Sales</th><th>All costs</th><th>Profit</th></tr>'+yr.map(r=>`<tr><td>${esc(new Date(r.mk+'-15T12:00').toLocaleDateString('en-GB',{month:'short'}))}</td><td>${esc(money(r.sales))}</td><td>${esc(money(r.vari+r.fixed))}</td><td class="${r.net<0?'neg':'pos'}">${esc(money(r.net))}</td></tr>`).join('')
     +`<tr class="sum"><td>Total</td><td>${esc(money(T.s))}</td><td>${esc(money(T.c))}</td><td class="${T.n<0?'neg':'pos'}">${esc(money(T.n))}</td></tr>`);
 }
@@ -613,7 +715,7 @@ function renderSetup(){
   $('#sName').value=s.name;$('#sCur').value=s.cur;$('#sDec').value=String(s.dec);
   setH($('#sFixed'),s.fixed.map((f,i)=>`<div class="fxr"><input class="f" data-sf="name" data-i="${i}" value="${esc(f.name)}" aria-label="Cost name"><input class="f r" data-sf="amt" data-i="${i}" inputmode="decimal" value="${esc(f.amt)}" aria-label="Monthly amount for ${esc(f.name)}"><button class="x" data-act="sDelFixed" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join('')||'<p class="note">No fixed costs yet.</p>');
   const chips=(a,l)=>a.map((c,i)=>`<span class="chip">${esc(c)}<button class="x" data-act="delChip" data-list="${l}" data-i="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
-  setH($('#sProd'),chips(s.prods,'prods'));setH($('#sCats'),chips(s.cats,'cats'));setH($('#sPay'),chips(s.pay,'pay'));
+  setH($('#sProd'),chips(s.prods,'prods'));setH($('#sCats'),chips(s.cats,'cats'));setH($('#sPay'),chips(s.pay,'pay'));setH($('#sICats'),chips(s.icats,'icats'));
 }
 
 /* ---------- quick entry forms ---------- */
@@ -640,18 +742,30 @@ $('#costForm').addEventListener('submit',ev=>{
   document.activeElement.blur();toast(`Cost added: ${F.cat} ${money(a)}`);
 });
 
+$('#invForm').addEventListener('click',ev=>{const c=ev.target.closest('[data-icat]');if(c){F.icat=c.dataset.icat;renderInvest()}});
+$('#invForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const a=parseAmt($('#fIAmt').value);
+  if(!(a>0)){$('#fIErr').textContent='Enter the amount paid.';$('#fIAmt').focus();return}
+  const v=$('#fIDate').value,date=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:today;
+  putInv({id:uid(),amt:a,cat:F.icat,note:$('#fINote').value.trim().slice(0,120),date,ts:Date.now()});
+  $('#fIAmt').value='';$('#fINote').value='';$('#fIErr').textContent='';
+  document.activeElement.blur();toast(`Investment added: ${F.icat} ${money(a)}`);
+});
+$('#invToggle').addEventListener('change',e=>{S.withInv=e.target.checked;try{localStorage.setItem('stallLedger.prefs',JSON.stringify({withInv:S.withInv}))}catch(_){}render()});
+
 /* ---------- edit sheet ---------- */
 let ed=null,delArm=0;
 function openSheet(entry){
-  ed={...entry};const sale=ed.kind==='sale';
-  $('#shT').textContent=sale?'Edit sale':'Edit cost';
+  ed={...entry};const sale=ed.kind==='sale',inv=ed.kind==='inv';
+  $('#shT').textContent=sale?'Edit sale':inv?'Edit investment':'Edit cost';
   $('#shAmt').value=String(ed.amt);$('#shQty').value=ed.qty?String(ed.qty):'';$('#shNote').value=ed.note;$('#shDate').value=ed.date;$('#shErr').textContent='';
-  $('#shProdF').hidden=!sale;$('#shQtyF').hidden=!sale;$('#shCatL').textContent=sale?'Paid by':'Category';
+  $('#shProdF').hidden=!sale;$('#shQtyF').hidden=!sale;$('#shCatL').textContent=sale?'Paid by':inv?'Type':'Category';
   $('#shDel').textContent='Delete';delArm=0;
   drawSheet();$('#scrim').hidden=false;
 }
 function drawSheet(){
-  const sale=ed.kind==='sale',opts=sale?S.set.pay:S.set.cats;
+  const sale=ed.kind==='sale',opts=sale?S.set.pay:ed.kind==='inv'?S.set.icats:S.set.cats;
   const withCur=(o,v)=>v&&!o.includes(v)?[...o,v]:o;
   if(sale) $('#shProd').innerHTML=chipRow(withCur(S.set.prods,ed.prod),ed.prod,'eprod');
   $('#shCats').innerHTML=chipRow(withCur(opts,ed.cat),ed.cat,'ecat');
@@ -667,7 +781,9 @@ $('#shForm').addEventListener('submit',ev=>{
   if(!(a>0)){$('#shErr').textContent='Enter an amount above zero.';$('#shAmt').focus();return}
   const q=parseInt($('#shQty').value,10);
   const date=/^\d{4}-\d{2}-\d{2}$/.test($('#shDate').value)?$('#shDate').value:ed.date;
-  putEntry({...ed,amt:a,qty:ed.kind==='sale'&&q>0?q:0,note:$('#shNote').value.trim().slice(0,120),date});
+  const note=$('#shNote').value.trim().slice(0,120);
+  if(ed.kind==='inv') putInv({...ed,amt:a,note,date});
+  else putEntry({...ed,amt:a,qty:ed.kind==='sale'&&q>0?q:0,note,date});
   toast('Entry updated');closeSheet();
 });
 $('#shCancel').addEventListener('click',closeSheet);
@@ -676,7 +792,8 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&ed) closeSheet()}
 $('#shDel').addEventListener('click',()=>{
   if(!ed) return;
   if(Date.now()-delArm>3000){delArm=Date.now();$('#shDel').textContent='Tap again to delete';return}
-  delEntry(ed.id);toast('Entry deleted');closeSheet();
+  if(ed.kind==='inv') delInv(ed.id); else delEntry(ed.id);
+  toast('Entry deleted');closeSheet();
 });
 
 /* ---------- navigation & actions ---------- */
@@ -692,6 +809,7 @@ function summaryText(){
   lines.push(`Daily costs: ${money(st.vari)}`,`Fixed costs: ${money(st.fixed)}`);
   st.fixedList.forEach(f=>lines.push(`  · ${f.name}: ${money(f.amt)}`));
   lines.push(`Net profit: ${money(st.net)} (margin ${mg})`);
+  if(S.withInv){const iv=invStats(m);lines.push(`Initial investment to date: ${money(iv.invested)}`,`Net profit since opening: ${money(iv.profit)}`,`Overall position: ${money(iv.pos)} (${iv.invested>0?iv.pct+'% recovered':'no investment recorded'})`)}
   return lines.join('\n');
 }
 function csvText(){
@@ -699,6 +817,7 @@ function csvText(){
   const rows=[['Date','Type','Product','Quantity','Category / payment','Amount','Note'].join(',')];
   st.l.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts).forEach(e=>rows.push([e.date,e.kind==='sale'?'Sale':'Cost',q(e.prod),e.qty||'',q(e.cat),e.amt.toFixed(d),q(e.note)].join(',')));
   st.fixedList.forEach(f=>rows.push([S.month,'Fixed cost','','',q(f.name),f.amt.toFixed(d),''].join(',')));
+  if(S.withInv) S.inv.filter(x=>x.month===S.month).forEach(x=>rows.push([x.date,'Investment','','',q(x.cat),x.amt.toFixed(d),q(x.note)].join(',')));
   return rows.join('\n');
 }
 function fillSample(){
@@ -729,6 +848,11 @@ function fillSample(){
     if(d.getDay()===2) cost(cats[2],R(6,12)*100,'Boxes and cutlery');
     if(d.getDate()%10===5) cost(cats[3],R(4,6)*100,'Gas cylinder');
   }
+  if(!Object.keys(D.inv).length){
+    const ic=S.set.icats,sd=dstr(new Date(start.getFullYear(),start.getMonth(),1,12));
+    [[0,48000,'Pots, burners and display counter'],[1,35000,'Stall paint, roof and signboard'],[2,6000,'Trade licence'],[3,12000,'First rice, spices and packaging']]
+      .forEach(([i,amt,note])=>{if(ic[i]) D.inv['demo'+uid()]={date:sd,amt,cat:ic[i],note,ts:ts++,u:Date.now(),del:0}});
+  }
   if(+today.slice(8)<10) S.month=shiftMonth(today.slice(0,7),-1);
   persist();derive();render();
 }
@@ -739,6 +863,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='mprev'||a==='mnext'){S.month=shiftMonth(S.month,a==='mprev'?-1:1);render()}
   else if(a==='mnow'){S.month=today.slice(0,7);render()}
   else if(a==='edit'){const e=S.entries.find(x=>x.id===b.dataset.id);if(e) openSheet(e)}
+  else if(a==='editInv'){const x=S.inv.find(v=>v.id===b.dataset.id);if(x) openSheet(x)}
   else if(a==='mAddFixed'){const l=(S.months[fm]||S.set.fixed).map(f=>({...f}));l.push({id:uid(),name:'New cost',amt:0});putMonth(fm,l)}
   else if(a==='mDelFixed'){putMonth(fm,(S.months[fm]||S.set.fixed).filter((_,j)=>j!==i).map(f=>({...f})))}
   else if(a==='sAddFixed'){putSet({...S.set,fixed:[...S.set.fixed,{id:uid(),name:'New cost',amt:0}]})}
@@ -754,14 +879,14 @@ document.addEventListener('click',async ev=>{
     CFG={fb,key:CFG.key||newKey(),fromFile:false};saveCfg();markAllDirty();S.setupDrawn=false;render();startFB();toast('Connecting…');
   }
   else if(a==='demoStart'){
-    try{localStorage.setItem('stallLedger.demo.v1',JSON.stringify({settings:D.settings,su:0,entries:{},months:{},dirty:{e:{},m:{},s:0},since:0}));localStorage.setItem('stallLedger.demo','1');location.hash='sales';location.reload()}
+    try{localStorage.setItem('stallLedger.demo.v1',JSON.stringify({settings:D.settings,su:0,entries:{},months:{},inv:{},dirty:{e:{},m:{},i:{},s:0},since:0}));localStorage.setItem('stallLedger.demo','1');location.hash='sales';location.reload()}
     catch(_){toast('Practice mode needs browser storage, which is blocked here')}
   }
   else if(a==='demoExit'){try{localStorage.removeItem('stallLedger.demo.v1');localStorage.removeItem('stallLedger.demo')}catch(_){}location.hash='sales';location.reload()}
   else if(a==='demoFill'&&DEMO){fillSample();toast('Sample data added for this month and last month. Have a look at Analysis.')}
   else if(a==='cfgFile') download('stall-config.json',JSON.stringify({firebase:CFG.fb,key:CFG.key},null,2),'application/json');
   else if(a==='disconnect'){CFG={fb:null,key:'',fromFile:false};saveCfg();location.reload()}
-  else if(a==='backup') download(`stall-ledger-backup-${today}.json`,JSON.stringify({app:'stall-ledger',v:1,entries:D.entries,months:D.months,settings:D.settings,su:D.su}),'application/json');
+  else if(a==='backup') download(`stall-ledger-backup-${today}.json`,JSON.stringify({app:'stall-ledger',v:1,entries:D.entries,months:D.months,inv:D.inv,settings:D.settings,su:D.su}),'application/json');
 });
 $('#restore').addEventListener('change',async ev=>{
   const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f) return;
@@ -769,6 +894,7 @@ $('#restore').addEventListener('change',async ev=>{
     const o=JSON.parse(await f.text());if(!o||o.app!=='stall-ledger') throw 0;
     let n=0;
     for(const id in (o.entries||{})){const e=o.entries[id];if(e&&(!D.entries[id]||num(e.u)>num(D.entries[id].u))){D.entries[str(id,40)]={...e,u:Math.max(num(e.u),1)};D.dirty.e[id]=1;n++}}
+    for(const id in (o.inv||{})){const x=o.inv[id];if(x&&(!D.inv[id]||num(x.u)>num(D.inv[id].u))){D.inv[str(id,40)]={...x,u:Math.max(num(x.u),1)};D.dirty.i[id]=1;n++}}
     for(const m in (o.months||{})){const x=o.months[m];if(x&&(!D.months[m]||num(x.u)>num(D.months[m].u))){D.months[m]=x;D.dirty.m[m]=1}}
     if(o.settings&&num(o.su)>num(D.su)){D.settings=o.settings;D.su=num(o.su);D.dirty.s=1}
     S.setupDrawn=false;changed();toast(`Restored ${n} entries`);
